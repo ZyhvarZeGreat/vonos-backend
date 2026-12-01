@@ -32,6 +32,12 @@ import {
   aggregateGroupPaymentStatus,
   payrollGroupGrossTotal,
 } from './payrollGroupAggregates';
+import { planPayrollGroupUpdate } from './payrollGroupUpdatePlan';
+import {
+  bulkUpdateExpenses,
+  bulkUpdateInvoices,
+  bulkUpdatePayrolls,
+} from './payrollGroupBulkWrites';
 import { employeeMergeData, fillMissingBankFields } from './employeeMerge';
 import { TenantDbService } from '../../common/prisma/tenant-db.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -171,6 +177,9 @@ const PAYROLL_INCLUDE = {
   },
   tenant: { select: { code: true, name: true } },
 } as const;
+
+/** Marker wage expenses carry in their note to link back to a payroll row. */
+const PAYROLL_EXPENSE_MARKER = /payrollId:([A-Za-z0-9_-]+)/g;
 
 
 @Injectable()
@@ -3080,84 +3089,155 @@ export class HrmService {
     dto: UpdatePayrollGroupPayrollsRequest,
   ): Promise<PayrollGroupDetail> {
     const tenantId = this.tenantDb.requireTenantId();
-    const group = await this.tenantDb.db.payrollGroup.findFirst({
-      where: { id, tenantId, deletedAt: null },
-    });
-    if (!group) {
-      throw new BadRequestException('Payroll group not found');
-    }
+
+    // Deliberately batched: four reads load the whole group, then one UPDATE
+    // per table writes it back. The previous flow validated and wrote one
+    // payroll at a time (~13 queries per row), so a 117-row department burned
+    // ~1,500 round trips — roughly 50 seconds of pure latency.
     await this.tenantDb.db.$transaction(async (tx) => {
-      if (dto.name !== undefined || dto.locationCode !== undefined || dto.status !== undefined) {
-        await tx.payrollGroup.update({
-          where: { id },
-          data: {
-            ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-            ...(dto.locationCode !== undefined
-              ? { locationCode: dto.locationCode?.trim() || null }
-              : {}),
-            ...(dto.status !== undefined ? { status: dto.status } : {}),
-          },
+      const group = await tx.payrollGroup.findFirst({
+        where: { id, tenantId, deletedAt: null },
+      });
+      if (!group) {
+        throw new BadRequestException('Payroll group not found');
+      }
+
+      const payrolls = await tx.payroll.findMany({
+        where: { tenantId, payrollGroupId: id, deletedAt: null },
+        select: {
+          id: true,
+          employeeName: true,
+          employeeRecordId: true,
+          payrollMonth: true,
+          grossPay: true,
+          totalAllowance: true,
+          totalDeduction: true,
+          netPay: true,
+          note: true,
+          status: true,
+          paymentStatus: true,
+        },
+      });
+
+      const payrollIds = payrolls.map((row) => row.id);
+      const knownIds = new Set(payrollIds);
+
+      const invoices = payrollIds.length
+        ? await tx.invoice.findMany({
+            where: {
+              tenantId,
+              payrollId: { in: payrollIds },
+              deletedAt: null,
+            },
+            select: {
+              id: true,
+              payrollId: true,
+              total: true,
+              subtotal: true,
+              notes: true,
+              contactName: true,
+              employeeRecordId: true,
+              status: true,
+              paymentStatus: true,
+              payments: {
+                where: { tenantId, deletedAt: null },
+                select: { amount: true },
+              },
+            },
+          })
+        : [];
+
+      // Wage expenses link back through a `payrollId:<id>` marker in their
+      // note, so one marker search replaces the old per-row LIKE scan.
+      const expenses = payrollIds.length
+        ? await tx.expense.findMany({
+            where: {
+              tenantId,
+              deletedAt: null,
+              OR: payrollIds.map((payrollId) => ({
+                note: { contains: `payrollId:${payrollId}` },
+              })),
+            },
+            select: {
+              id: true,
+              note: true,
+              totalAmount: true,
+              paymentDue: true,
+              paymentStatus: true,
+            },
+          })
+        : [];
+      const expenseByPayrollId = new Map<string, (typeof expenses)[number]>();
+      for (const expense of expenses) {
+        const matches = expense.note?.matchAll(PAYROLL_EXPENSE_MARKER);
+        if (!matches) continue;
+        for (const match of matches) {
+          const payrollId = match[1];
+          if (
+            payrollId &&
+            knownIds.has(payrollId) &&
+            !expenseByPayrollId.has(payrollId)
+          ) {
+            expenseByPayrollId.set(payrollId, expense);
+          }
+        }
+      }
+
+      const plan = planPayrollGroupUpdate({
+        group,
+        dto,
+        payrolls,
+        invoices,
+        expenseByPayrollId,
+      });
+
+      if (Object.keys(plan.groupPatch).length > 0) {
+        await tx.payrollGroup.update({ where: { id }, data: plan.groupPatch });
+      }
+
+      // Payrolls without a live invoice still get one materialised here; every
+      // other invoice is rewritten by the bulk statement below.
+      for (const row of plan.rows) {
+        if (row.invoice) continue;
+        await this.invoiceHub.ensurePayrollInvoice(tx, {
+          id: row.id,
+          tenantId,
+          employeeName: row.employeeName,
+          employeeRecordId: row.employeeRecordId,
+          netPay: row.target.netPay,
+          grossPay: row.target.grossPay,
+          paymentStatus: row.target.paymentStatus,
+          status: row.target.status,
+          payrollMonth: row.payrollMonth,
+          note: row.target.note,
         });
       }
 
-      for (const emp of dto.employees) {
-        const payrollId = emp.payrollId?.trim();
-        if (!payrollId) continue;
-        const existing = await tx.payroll.findFirst({
-          where: {
-            id: payrollId,
-            tenantId,
-            payrollGroupId: id,
-            deletedAt: null,
-          },
-        });
-        if (!existing) {
-          throw new BadRequestException(`Payroll ${payrollId} not found in group`);
-        }
-
-        const allowance = emp.totalAllowance ?? toNumber(existing.totalAllowance);
-        const deduction = emp.totalDeduction ?? toNumber(existing.totalDeduction);
-        const grossPay = emp.grossPay ?? toNumber(existing.grossPay);
-        if (grossPay < 0 || allowance < 0 || deduction < 0) {
-          throw new BadRequestException(
-            `Payroll amounts must be non-negative for ${existing.employeeName}`,
-          );
-        }
-        const netPay = grossPay + allowance - deduction;
-        if (netPay < 0) {
-          throw new BadRequestException(
-            `Net pay cannot be negative for ${existing.employeeName}`,
-          );
-        }
-        // Money already paid out cannot be edited away — the new net must
-        // still cover it. The invoice/expense/group re-sync below then
-        // reflects the edited amounts everywhere.
-        const paidToDate = await this.getRowPaidToDate(tx, tenantId, payrollId);
-        if (netPay < paidToDate - 0.01) {
-          throw new BadRequestException(
-            `Net pay cannot be less than the ${paidToDate} already paid to ${existing.employeeName}`,
-          );
-        }
-
-        const row = await tx.payroll.update({
-          where: { id: payrollId },
-          data: {
-            grossPay,
-            totalAllowance: allowance,
-            totalDeduction: deduction,
-            netPay,
-            ...(emp.note !== undefined ? { note: emp.note?.trim() || null } : {}),
-            ...(dto.status === 'final' ? { status: 'final' } : {}),
-          },
-          include: PAYROLL_INCLUDE,
-        });
-        await this.invoiceHub.ensurePayrollInvoice(tx, row);
-        await this.syncPayrollMoneyState(tx, tenantId, {
-          id: payrollId,
-          netPay,
-          grossPay,
-        });
-      }
+      await bulkUpdatePayrolls(
+        tx,
+        tenantId,
+        plan.rows
+          .filter((row) => row.payrollChanged)
+          .map((row) => ({ id: row.id, ...row.target })),
+      );
+      await bulkUpdateInvoices(
+        tx,
+        tenantId,
+        plan.rows.flatMap((row) =>
+          row.invoice && row.invoice.changed
+            ? [{ id: row.invoice.id, ...row.invoice.target }]
+            : [],
+        ),
+      );
+      await bulkUpdateExpenses(
+        tx,
+        tenantId,
+        plan.rows.flatMap((row) =>
+          row.expense && row.expense.changed
+            ? [{ id: row.expense.id, ...row.expense.target }]
+            : [],
+        ),
+      );
 
       if (dto.status === 'final') {
         await tx.payroll.updateMany({
