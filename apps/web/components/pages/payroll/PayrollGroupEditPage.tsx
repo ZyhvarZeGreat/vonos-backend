@@ -146,11 +146,15 @@ export function PayrollGroupEditPage({
         }),
       });
     },
-    invalidateKeys: [
-      ["payroll-group", tenantId, groupId],
-      ["payrolls"],
-      ["payroll-groups", tenantId],
-    ],
+    optimistic: {
+      keys: [["payrolls"], ["payroll-groups", tenantId]],
+      // PUT returns the fresh PayrollGroupDetail — seed the shared
+      // ["payroll-group"] cache so the view paints instantly on slow
+      // networks instead of waiting on a cold refetch.
+      commit: (qc, data) => {
+        if (data) qc.setQueryData(["payroll-group", tenantId, groupId], data);
+      },
+    },
     onSuccess: () => {
       toast.success("Payroll group updated");
       router.push(viewHref);

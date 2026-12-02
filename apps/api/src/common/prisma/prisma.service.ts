@@ -135,6 +135,7 @@ export class PrismaService
   private readonly logger = new Logger(PrismaService.name);
   private databaseConnected = false;
   private readonly tenantClients = new Map<string, TenantScopedPrisma>();
+  private keepAliveTimer: NodeJS.Timeout | null = null;
 
   constructor() {
     super({
@@ -165,9 +166,11 @@ export class PrismaService
 
   async onModuleInit() {
     void this.connectInBackground();
+    this.startKeepAlive();
   }
 
   async onModuleDestroy() {
+    this.stopKeepAlive();
     this.tenantClients.clear();
     try {
       await this.$disconnect();
@@ -181,6 +184,30 @@ export class PrismaService
 
   isDatabaseConnected(): boolean {
     return this.databaseConnected;
+  }
+
+  /**
+   * Keep the DB compute awake: serverless Postgres suspends after a few idle
+   * minutes, and the first request after that pays 5–8s of wake latency while
+   * every other request queues behind it (the "12s page load"). A `SELECT 1`
+   * per minute costs ~nothing and removes the cold hit entirely.
+   * Set DB_KEEPALIVE_INTERVAL_MS=0 to disable (tests, one-off tooling).
+   */
+  private startKeepAlive(): void {
+    const intervalMs = Number(process.env.DB_KEEPALIVE_INTERVAL_MS ?? 60_000);
+    if (!Number.isFinite(intervalMs) || intervalMs <= 0) return;
+    this.keepAliveTimer = setInterval(() => {
+      void this.$queryRaw`SELECT 1`.catch(() => undefined);
+    }, intervalMs);
+    // Never hold the process (or jest) open just for the ping.
+    this.keepAliveTimer.unref();
+  }
+
+  private stopKeepAlive(): void {
+    if (this.keepAliveTimer) {
+      clearInterval(this.keepAliveTimer);
+      this.keepAliveTimer = null;
+    }
   }
 
   private async connectInBackground(): Promise<void> {

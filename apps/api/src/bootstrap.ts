@@ -124,6 +124,10 @@ async function createNestApp(): Promise<INestApplication> {
       callback(null, !origin || isAllowedWebOrigin(origin));
     },
     credentials: true,
+    // Authorization-header requests are CORS-preflighted; without a Max-Age
+    // the browser re-runs OPTIONS per request (~1 extra RTT each on slow
+    // networks). Cache preflights for an hour — keyed per origin by the UA.
+    maxAge: 3600,
   });
   app.useGlobalFilters(new AllExceptionsFilter());
   await app.init();

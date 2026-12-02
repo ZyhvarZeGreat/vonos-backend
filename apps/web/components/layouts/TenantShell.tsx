@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getTenantConfig } from "@/lib/api";
 import { canAccessTenant } from "@/lib/utils/authRedirect";
@@ -16,6 +16,8 @@ import { dateRangePresetToApiBounds } from "@/lib/utils/dateRange";
 import { isHq6Tenant, isUposShellTenant } from "@/lib/utils/isHq6Tenant";
 import { Hq6UposStyles } from "@/components/hq6/Hq6UposStyles";
 import { prefetchTenantShell } from "@/lib/prefetch/routePrefetchRegistry";
+import { stripBasePath } from "@/lib/utils/basePath";
+import { tenantBasePath, tenantPath } from "@/lib/utils/tenantMount";
 
 export function TenantShell({ children }: { children: React.ReactNode }) {
   const params = useParams<{ tenant: string }>();
@@ -38,6 +40,7 @@ export function TenantShell({ children }: { children: React.ReactNode }) {
 
   const skipAuth = isAuthSkipped();
   const tenantCode = params.tenant;
+  const pathname = usePathname();
   const registryEntry = isTenantCode(tenantCode)
     ? getTenantByCode(tenantCode)
     : null;
@@ -152,15 +155,48 @@ export function TenantShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!registryEntry?.tenantId) return;
     if (!isTenantCode(tenantCode)) return;
-    // Warm Home immediately so it shares the page query; do not idle-batch the
-    // whole sidebar (that made post-login feel stuck on a spinner).
-    prefetchTenantShell(
-      queryClient,
-      tenantCode,
-      registryEntry.tenantId,
-      dateBounds,
-    );
-  }, [tenantCode, registryEntry?.tenantId, queryClient, dateBounds]);
+    const warm = () =>
+      prefetchTenantShell(
+        queryClient,
+        tenantCode,
+        registryEntry.tenantId,
+        dateBounds,
+      );
+    // On the overview the warm shares the page's own query — run immediately.
+    // Anywhere else (e.g. a payroll form) a cold DB round trip for hq6-home
+    // just competes with the page's critical requests, so wait for idle.
+    const current = stripBasePath(pathname ?? "/").replace(/\/+$/, "");
+    const overviewPath = tenantPath(tenantCode, "overview");
+    if (current === overviewPath || current === tenantBasePath(tenantCode)) {
+      warm();
+      return;
+    }
+    // Non-overview hard load: let the page's request burst settle first so the
+    // overview warm never queues against it on slow networks / cold Neon.
+    let cancelled = false;
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tryWarm = () => {
+      if (cancelled) return;
+      if (queryClient.isFetching() > 0 && attempts < 6) {
+        attempts += 1;
+        timer = globalThis.setTimeout(tryWarm, 2000);
+        return;
+      }
+      warm();
+    };
+    timer = globalThis.setTimeout(tryWarm, 2500);
+    return () => {
+      cancelled = true;
+      if (timer) globalThis.clearTimeout(timer);
+    };
+  }, [
+    tenantCode,
+    registryEntry?.tenantId,
+    queryClient,
+    dateBounds,
+    pathname,
+  ]);
 
   // Unknown route tenant — AuthGuard / redirect handles navigation.
   if (!registryEntry) {
