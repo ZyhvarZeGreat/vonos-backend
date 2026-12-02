@@ -6300,6 +6300,9 @@ html.upos-shell [data-hq6="true"] .hq6-orders-module {
 [data-hq6="true"] .hq6-payroll-group-pay-table {
   margin-bottom: 0;
   font-size: 0.8125rem;
+  /* Keep the columns readable — the wrapper scrolls horizontally instead of
+     squeezing Gross/Bank/Add-payment cells on narrow screens. */
+  min-width: 56rem;
 }
 
 [data-hq6="true"] .table.table-bordered.hq6-payroll-group-pay-table > thead > tr > th {

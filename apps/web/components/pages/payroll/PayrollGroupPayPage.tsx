@@ -13,6 +13,7 @@ import { getTenantConfigById } from "@/lib/registries/tenantConfigs";
 import { toast } from "@/stores/toastStore";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
 import { formatHq6Currency } from "@/lib/utils/hq6Format";
+import { payrollGroupBreadcrumbs, payrollListHref } from "./payrollBreadcrumbs";
 import { mapQueriesByPrefix } from "@/lib/query/optimistic";
 import {
   arePayRowsReady,
@@ -41,7 +42,7 @@ export function PayrollGroupPayPage({
 }: PayrollGroupPayPageProps) {
   const router = useRouter();
   const routeTenantId = useTenantId();
-  const { tenantName } = useRouteTenant();
+  const { tenantCode, tenantName } = useRouteTenant();
   const tenantId = tenantIdProp ?? routeTenantId;
 
   const groupQuery = useQuery({
@@ -51,6 +52,13 @@ export function PayrollGroupPayPage({
   });
 
   const group = groupQuery.data;
+  const breadcrumbs = payrollGroupBreadcrumbs({
+    tenantCode,
+    listHref: payrollListHref(tenantCode, viewHref),
+    groupName: group?.name,
+    viewHref,
+    leaf: "Pay",
+  });
 
   const unpaidRows = useMemo(
     () =>
@@ -306,7 +314,7 @@ export function PayrollGroupPayPage({
 
   if (loading) {
     return (
-      <Hq6FormShell title={pageTitle}>
+      <Hq6FormShell title={pageTitle} breadcrumbs={breadcrumbs}>
         <p className="text-sm text-[#64748b]">Loading unpaid payrolls…</p>
       </Hq6FormShell>
     );
@@ -314,7 +322,7 @@ export function PayrollGroupPayPage({
 
   if (error) {
     return (
-      <Hq6FormShell title={pageTitle}>
+      <Hq6FormShell title={pageTitle} breadcrumbs={breadcrumbs}>
         <p className="text-sm text-[var(--color-error-text)]">
           {error instanceof Error ? error.message : "Failed to load payrolls"}
         </p>
@@ -328,7 +336,7 @@ export function PayrollGroupPayPage({
   }
 
   return (
-    <Hq6FormShell title="Add payment">
+    <Hq6FormShell title="Add payment" breadcrumbs={breadcrumbs}>
       <section className="hq6-form-card hq6-payroll-group-pay">
         {letterhead ? <PayrollGroupPayHeader {...letterhead} /> : null}
 

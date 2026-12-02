@@ -95,9 +95,12 @@ export function useHq6Breadcrumbs(options?: {
         crumbs.push({ label: match.section });
       }
       if (extras?.length) crumbs.push(...extras);
-      crumbs.push({
-        label: leafLabel?.trim() || match.label,
-      });
+      const label = leafLabel?.trim() || match.label;
+      // Skip a leaf that repeats the section (e.g. "HRM › HRM").
+      const previous = crumbs[crumbs.length - 1];
+      if (!previous || previous.label !== label) {
+        crumbs.push({ label });
+      }
       return crumbs;
     }
 

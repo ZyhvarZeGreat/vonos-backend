@@ -227,7 +227,7 @@ export function DataTable<T extends { id: string }>({
   const rowHeight = virtualRowHeight ?? TABLE_DENSITY_PX[density];
   const upos = (variant ?? (embedded ? "upos" : "default")) === "upos";
   const tableClassName = upos
-    ? "table table-bordered table-striped dataTable w-full"
+    ? "table table-bordered table-striped dataTable w-full min-w-max"
     : "min-w-full";
   const theadClassName = upos ? undefined : "bg-[var(--color-surface-muted)]";
   const thBase = cn(
@@ -670,6 +670,14 @@ export function DataTable<T extends { id: string }>({
   // give the body its own max-height scroll container.
   const ownScrollport = virtualized || (stickyHeader && !embedded);
   const scrollMaxHeight = ownScrollport ? maxBodyHeight : undefined;
+  // Wide tables (e.g. payroll lists) scroll horizontally instead of squeezing
+  // columns. A sticky header needs a vertical scrollport, so it keeps the old
+  // overflow-visible layer.
+  const scrollClassName = ownScrollport
+    ? "overflow-auto"
+    : stickyHeader
+      ? "overflow-visible"
+      : "overflow-x-auto";
 
   return (
     <section
@@ -811,10 +819,7 @@ export function DataTable<T extends { id: string }>({
         </div>
       ) : showBodyLoading ? (
         <div
-          className={cn(
-            "relative",
-            ownScrollport ? "overflow-auto" : "overflow-visible",
-          )}
+          className={cn("relative", scrollClassName)}
           aria-busy
           aria-label="Loading table"
         >
@@ -887,10 +892,7 @@ export function DataTable<T extends { id: string }>({
       ) : (
         <div
           ref={scrollRef}
-          className={cn(
-            "relative",
-            ownScrollport ? "overflow-auto" : "overflow-visible",
-          )}
+          className={cn("relative", scrollClassName)}
           style={
             scrollMaxHeight
               ? { maxHeight: scrollMaxHeight }

@@ -6,8 +6,9 @@ import { Printer } from "lucide-react";
 import { Hq6BoldStatusBadge } from "@/components/hq6/Hq6BoldStatusBadge";
 import { Hq6FormShell } from "@/components/hq6/Hq6Chrome";
 import { getPayrollGroup } from "@/lib/api/hrm";
-import { useTenantId } from "@/lib/hooks/useRouteTenant";
+import { useRouteTenant, useTenantId } from "@/lib/hooks/useRouteTenant";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
+import { payrollGroupBreadcrumbs } from "./payrollBreadcrumbs";
 import { PayrollGroupViewSummary } from "./PayrollGroupViewSummary";
 
 export type PayrollGroupViewPageProps = {
@@ -28,6 +29,7 @@ export function PayrollGroupViewPage({
 }: PayrollGroupViewPageProps) {
   const routeTenantId = useTenantId();
   const tenantId = tenantIdProp ?? routeTenantId;
+  const { tenantCode } = useRouteTenant();
 
   const groupQuery = useQuery({
     queryKey: ["payroll-group", tenantId, groupId],
@@ -36,10 +38,15 @@ export function PayrollGroupViewPage({
   });
 
   const group = groupQuery.data;
+  const breadcrumbs = payrollGroupBreadcrumbs({
+    tenantCode,
+    listHref: backHref,
+    groupName: group?.name,
+  });
 
   if (groupQuery.isLoading) {
     return (
-      <Hq6FormShell title="Payroll group">
+      <Hq6FormShell title="Payroll group" breadcrumbs={breadcrumbs}>
         <p className="text-sm text-[#64748b]">Loading payroll group…</p>
       </Hq6FormShell>
     );
@@ -47,7 +54,7 @@ export function PayrollGroupViewPage({
 
   if (groupQuery.isError) {
     return (
-      <Hq6FormShell title="Payroll group">
+      <Hq6FormShell title="Payroll group" breadcrumbs={breadcrumbs}>
         <p className="text-sm text-[var(--color-error-text)]">
           {groupQuery.error instanceof Error
             ? groupQuery.error.message
@@ -64,7 +71,7 @@ export function PayrollGroupViewPage({
 
   if (!group) {
     return (
-      <Hq6FormShell title="Payroll group">
+      <Hq6FormShell title="Payroll group" breadcrumbs={breadcrumbs}>
         <p className="text-sm text-[#64748b]">Payroll group not found.</p>
       </Hq6FormShell>
     );
@@ -74,6 +81,7 @@ export function PayrollGroupViewPage({
     <Hq6FormShell
       multiCard
       title={group.name}
+      breadcrumbs={breadcrumbs}
       subtitle={`${group.payrollCount} payroll${group.payrollCount === 1 ? "" : "s"}`}
     >
       <section className="hq6-form-card">

@@ -71,12 +71,15 @@ export function Hq6FiltersCard({
 export function Hq6FormShell({
   title,
   subtitle,
+  breadcrumbs,
   children,
   multiCard = false,
   className,
 }: {
   title: string;
   subtitle?: string;
+  /** Override auto crumbs (e.g. a record › action trail). */
+  breadcrumbs?: Hq6BreadcrumbItem[];
   children: ReactNode;
   /** When true, children render as sibling cards under the header (no single wrapper card). */
   multiCard?: boolean;
@@ -84,7 +87,11 @@ export function Hq6FormShell({
 }) {
   return (
     <div className={cn("hq6-page", className)}>
-      <Hq6PageHeader title={title} subtitle={subtitle} />
+      <Hq6PageHeader
+        title={title}
+        subtitle={subtitle}
+        breadcrumbs={breadcrumbs}
+      />
       <section className="content">
         {multiCard ? (
           children

@@ -9,9 +9,10 @@ import type { PayrollEmployeePick } from "@/components/molecules/EmployeePayroll
 import { Hq6BusyButton } from "@/components/hq6/Hq6BusyButton";
 import { Hq6FormShell } from "@/components/hq6/Hq6Chrome";
 import { useAppMutation } from "@/lib/hooks/useAppMutation";
-import { useTenantId } from "@/lib/hooks/useRouteTenant";
+import { useRouteTenant, useTenantId } from "@/lib/hooks/useRouteTenant";
 import { getPayrollGroup, updatePayrollGroupPayrolls } from "@/lib/api/hrm";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
+import { payrollGroupBreadcrumbs, payrollListHref } from "./payrollBreadcrumbs";
 import { toast } from "@/stores/toastStore";
 import { PayrollGroupEmployeeForm } from "./PayrollGroupEmployeeForm";
 import {
@@ -75,6 +76,7 @@ export function PayrollGroupEditPage({
   const router = useRouter();
   const routeTenantId = useTenantId();
   const tenantId = tenantIdProp ?? routeTenantId;
+  const { tenantCode } = useRouteTenant();
 
   const groupQuery = useQuery({
     queryKey: ["payroll-group", tenantId, groupId],
@@ -83,6 +85,13 @@ export function PayrollGroupEditPage({
   });
 
   const group = groupQuery.data;
+  const breadcrumbs = payrollGroupBreadcrumbs({
+    tenantCode,
+    listHref: payrollListHref(tenantCode, viewHref),
+    groupName: group?.name,
+    viewHref,
+    leaf: "Edit",
+  });
   const [groupName, setGroupName] = useState("");
   const [groupStatus, setGroupStatus] = useState<PayrollGroupStatus>("draft");
   const [sendNotification, setSendNotification] = useState(false);
@@ -176,7 +185,7 @@ export function PayrollGroupEditPage({
 
   if (groupQuery.isLoading) {
     return (
-      <Hq6FormShell title="Edit payroll group">
+      <Hq6FormShell title="Edit payroll group" breadcrumbs={breadcrumbs}>
         <p className="text-sm text-[#64748b]">Loading…</p>
       </Hq6FormShell>
     );
@@ -184,7 +193,7 @@ export function PayrollGroupEditPage({
 
   if (groupQuery.isError) {
     return (
-      <Hq6FormShell title="Edit payroll group">
+      <Hq6FormShell title="Edit payroll group" breadcrumbs={breadcrumbs}>
         <p className="text-sm text-[var(--color-error-text)]">
           {groupQuery.error instanceof Error
             ? groupQuery.error.message
@@ -203,6 +212,7 @@ export function PayrollGroupEditPage({
     <Hq6FormShell
       multiCard
       title="Edit payroll group"
+      breadcrumbs={breadcrumbs}
       subtitle={
         group
           ? `${group.payrollCount} payroll${group.payrollCount === 1 ? "" : "s"}`

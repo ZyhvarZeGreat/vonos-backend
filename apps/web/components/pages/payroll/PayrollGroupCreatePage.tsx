@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { PayrollGroupStatus } from "@vonos/types";
 import { Hq6BusyButton } from "@/components/hq6/Hq6BusyButton";
 import { Hq6FormShell } from "@/components/hq6";
+import { payrollGroupBreadcrumbs } from "./payrollBreadcrumbs";
 import { useAppMutation } from "@/lib/hooks/useAppMutation";
 import { useRouteTenant, useTenantId } from "@/lib/hooks/useRouteTenant";
 import {
@@ -46,7 +47,13 @@ export function PayrollGroupCreatePage({
 }: PayrollGroupCreatePageProps) {
   const router = useRouter();
   const routeTenantId = useTenantId();
-  const { tenantName } = useRouteTenant();
+  const { tenantCode, tenantName } = useRouteTenant();
+  const breadcrumbs = payrollGroupBreadcrumbs({
+    tenantCode,
+    listHref: payrollListHref,
+    showGroup: false,
+    leaf: "Add Payroll",
+  });
   const [session] = useState(() => loadPayrollCreateSession());
   const [payrollGroupName, setPayrollGroupName] = useState("");
   const [groupStatus, setGroupStatus] = useState<PayrollGroupStatus>("draft");
@@ -225,7 +232,7 @@ export function PayrollGroupCreatePage({
 
   if (!session) {
     return (
-      <Hq6FormShell title="Add Payroll">
+      <Hq6FormShell title="Add Payroll" breadcrumbs={breadcrumbs}>
         <p className="text-sm text-muted">Redirecting to payroll list…</p>
       </Hq6FormShell>
     );
@@ -241,7 +248,7 @@ export function PayrollGroupCreatePage({
   const subtitle = `${allTenants ? tenantName : "Create payroll group"} · ${monthLabel}`;
 
   return (
-    <Hq6FormShell multiCard title="Add Payroll" subtitle={subtitle}>
+    <Hq6FormShell multiCard title="Add Payroll" subtitle={subtitle} breadcrumbs={breadcrumbs}>
       <div className="mx-auto w-full max-w-5xl space-y-6">
         <section className="hq6-form-card space-y-6 p-5 md:p-6">
           <h2 className="hq6-form-card-title">Payroll group</h2>
