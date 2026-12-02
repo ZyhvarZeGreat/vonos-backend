@@ -8,10 +8,11 @@ import {
 } from '@nestjs/common';
 import { createHash } from 'crypto';
 import type { Request, Response } from 'express';
-import { EMPTY, Observable, from } from 'rxjs';
+import { Observable, from, throwError } from 'rxjs';
 import { catchError, switchMap, tap } from 'rxjs/operators';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { IdempotencyReplaySentError } from './idempotency-replay-sent.error';
 
 const HEADER = 'x-idempotency-key';
 const TTL_MS = 24 * 60 * 60 * 1000;
@@ -95,7 +96,12 @@ export class IdempotencyInterceptor implements NestInterceptor {
 
     return from(this.beginOrReplay(scope, key, method, path, requestHash, res)).pipe(
       switchMap((replayed) => {
-        if (replayed) return EMPTY;
+        // writeReplay already sent the stored response. Nest finishes the
+        // request via lastValueFrom, which rejects `EMPTY` with EmptyError
+        // (→ ERR_HTTP_HEADERS_SENT in the exception filter) and would
+        // double-send any emitted value — so error with an explicit marker
+        // that the filter recognises and swallows.
+        if (replayed) return throwError(() => new IdempotencyReplaySentError());
         return next.handle().pipe(
           tap({
             next: (data) => {

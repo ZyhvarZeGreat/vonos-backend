@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Response } from 'express';
+import { IdempotencyReplaySentError } from '../idempotency/idempotency-replay-sent.error';
 
 type ErrorBody = {
   statusCode: number;
@@ -175,6 +176,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
+
+    // Response already on the wire (idempotency replay, @Res() handlers, SSE):
+    // writing again throws ERR_HTTP_HEADERS_SENT from setHeader/send. The
+    // client already has its answer — log anything unexpected and stop.
+    if (response.headersSent) {
+      if (!(exception instanceof IdempotencyReplaySentError)) {
+        this.logger.warn(
+          `Error after response already sent (${
+            exception instanceof Error ? exception.name : typeof exception
+          }): ${errorMessageText(exception) || '(no message)'}`,
+        );
+      }
+      return;
+    }
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] = 'Something went wrong — please try again';
