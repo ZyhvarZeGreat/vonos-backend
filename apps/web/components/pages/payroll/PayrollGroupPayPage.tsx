@@ -19,6 +19,8 @@ import {
   buildPayPayrollBatches,
   emptyPayRowForm,
   PayrollGroupPayForm,
+  resolvePayAmount,
+  rowRemainingNet,
   selectedPayRows,
   type PayRowForm,
 } from "./PayrollGroupPayForm";
@@ -100,6 +102,46 @@ export function PayrollGroupPayPage({
 
   const payRowsReady = arePayRowsReady(unpaidRows, payRowForms);
   const hasSelection = selectedRows.length > 0;
+
+  /** First three names + "+N more" for the disabled-reason hint. */
+  const nameList = (names: string[]): string => {
+    const head = names.slice(0, 3).join(", ");
+    return names.length > 3 ? `${head} (+${names.length - 3} more)` : head;
+  };
+
+  /**
+   * Why the Pay button is greyed out. The button is `disabled`, so clicks
+   * never reach its toast — this hint under the form is the only place that
+   * can tell the user what is still missing before one person can be paid.
+   */
+  const disabledReason = !hasSelection
+    ? "Tick at least one employee — only ticked rows are paid in this run."
+    : (() => {
+        const missingDetails = selectedRows.filter((row) => {
+          const form = payRowForms[row.id] ?? emptyPayRowForm();
+          return !form.accountId.trim() || !form.method.trim();
+        });
+        if (missingDetails.length > 0) {
+          return `Select a payment account and method for: ${nameList(
+            missingDetails.map((row) => row.employeeName),
+          )}`;
+        }
+        const badAmounts = selectedRows.filter((row) => {
+          const form = payRowForms[row.id] ?? emptyPayRowForm();
+          const amount = resolvePayAmount(row, form);
+          return (
+            !Number.isFinite(amount) ||
+            amount <= 0 ||
+            amount > rowRemainingNet(row) + 0.01
+          );
+        });
+        if (badAmounts.length > 0) {
+          return `Enter a valid amount for: ${nameList(
+            badAmounts.map((row) => row.employeeName),
+          )}`;
+        }
+        return null;
+      })();
 
   const payMutation = useAppMutation({
     mutationFn: async (batches: ReturnType<typeof buildPayPayrollBatches>) => {
@@ -298,11 +340,18 @@ export function PayrollGroupPayPage({
         />
 
         <p className="mt-3 text-xs text-[#64748b]">
-          Tick the employees to pay in this run — unticked employees stay unpaid
-          and the group is marked <strong>Partial</strong> until everyone is
-          paid. Leave the amount blank to pay the full remaining balance, or
-          enter a smaller amount to pay any employee partially.
+          Rows start unticked — tick only the employees you are paying in this
+          run; everyone else stays unpaid and the group is marked{" "}
+          <strong>Partial</strong> until all are paid. Leave the amount blank to
+          pay the full remaining balance, or enter a smaller amount to pay any
+          employee partially.
         </p>
+
+        {disabledReason ? (
+          <p className="mt-2 text-xs font-medium text-[var(--color-error-text)]">
+            {disabledReason}
+          </p>
+        ) : null}
 
         <div className="mt-4 flex flex-wrap gap-2">
           <Hq6BusyButton
@@ -311,6 +360,7 @@ export function PayrollGroupPayPage({
             busy={payMutation.isPending}
             busyLabel="Paying…"
             disabled={!hasSelection || !payRowsReady}
+            title={disabledReason ?? undefined}
             onClick={submitPay}
           >
             {hasSelection && selectedRows.length > 1

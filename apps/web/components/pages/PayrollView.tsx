@@ -36,6 +36,7 @@ import {
 import { ServerPaginatedTable } from "@/components/organisms/ServerPaginatedTable";
 import { UposGradientActionButton } from "@/components/upos/UposNavTabs";
 import { savePayrollCreateSession } from "@/components/pages/payroll/payrollCreateSession";
+import { PayrollRowPayModal } from "@/components/pages/payroll/PayrollRowPayModal";
 import { PayrollViewPaymentsModal } from "@/components/pages/payroll/PayrollViewPaymentsModal";
 import {
   createPayComponent,
@@ -232,6 +233,7 @@ export function PayrollView({
   const [paymentsModalPayroll, setPaymentsModalPayroll] = useState<Payroll | null>(
     null,
   );
+  const [rowPayTarget, setRowPayTarget] = useState<Payroll | null>(null);
 
   const [addPayrollOpen, setAddPayrollOpen] = useState(false);
   const [addPayrollTenantId, setAddPayrollTenantId] = useState("");
@@ -777,18 +779,35 @@ export function PayrollView({
     key: "actions",
     header: "Action",
     sortable: false,
-    render: (r) => (
-      <Hq6ActionsMenu
-        label="Actions"
-        items={[
-          {
-            id: "view",
-            label: "View",
-            onClick: () => setSelectedPayroll(r),
-          },
-        ]}
-      />
-    ),
+    render: (r) => {
+      const remaining = Math.max(
+        0,
+        (r.netPay || 0) - (r.paidToDate ?? 0),
+      );
+      const payable =
+        canUpdatePayroll && r.paymentStatus !== "paid" && remaining > 0.009;
+      return (
+        <Hq6ActionsMenu
+          label="Actions"
+          items={[
+            {
+              id: "view",
+              label: "View",
+              onClick: () => setSelectedPayroll(r),
+            },
+            ...(payable
+              ? [
+                  {
+                    id: "add_payment",
+                    label: "Add payment",
+                    onClick: () => setRowPayTarget(r),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      );
+    },
   };
 
   const hq6PayrollColumns: ColumnConfig<Payroll>[] = [
@@ -1604,6 +1623,13 @@ export function PayrollView({
         onClose={() => setPaymentsModalPayroll(null)}
         tenantId={paymentsModalPayroll?.tenantId ?? tenantId ?? null}
         payroll={paymentsModalPayroll}
+      />
+
+      <PayrollRowPayModal
+        open={Boolean(rowPayTarget)}
+        onClose={() => setRowPayTarget(null)}
+        payroll={rowPayTarget}
+        tenantId={rowPayTarget?.tenantId ?? tenantId ?? null}
       />
     </>
   );

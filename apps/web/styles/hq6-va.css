@@ -4772,10 +4772,28 @@ textarea.hq6-form-input {
   background: #008d4c;
 }
 
-.hq6-btn-green:disabled,
+.hq6-btn-green:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .hq6-btn-purple:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/*
+ * Crisp disabled state for purple buttons: the gradient at 55% opacity put
+ * white text on a translucent wash that users read as "blurred". A solid
+ * grey pill is obviously inactive but stays perfectly legible.
+ * Scoped with `[data-hq6]` so it ties (and wins, by order) over the
+ * tenant-specific gradient rules further up the file.
+ */
+[data-hq6="true"] .hq6-btn-purple:disabled {
+  background: #cbd5e1;
+  color: #64748b;
+  opacity: 1;
+  box-shadow: none;
 }
 
 /* —— HQ6 Add Product: rack / IMEI / not-for-selling —— */
@@ -6254,6 +6272,29 @@ html.upos-shell [data-hq6="true"] .hq6-orders-module {
 
 [data-hq6="true"] .hq6-payroll-group-pay-table-wrap {
   margin-bottom: 0.5rem;
+  /* Horizontal scroll for the wide pay table — declared here so it never
+     depends on Bootstrap's `.table-responsive` being loaded on the page. */
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+[data-hq6="true"] .hq6-payroll-group-pay-table-wrap::-webkit-scrollbar {
+  height: 10px;
+}
+
+[data-hq6="true"] .hq6-payroll-group-pay-table-wrap::-webkit-scrollbar-track {
+  background: rgba(100, 116, 139, 0.12);
+  border-radius: 999px;
+}
+
+[data-hq6="true"] .hq6-payroll-group-pay-table-wrap::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.5);
+  border-radius: 999px;
+}
+
+[data-hq6="true"] .hq6-payroll-group-pay-table-wrap::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.7);
 }
 
 [data-hq6="true"] .hq6-payroll-group-pay-table {
@@ -6590,6 +6631,26 @@ html.upos-shell [data-hq6="true"] .hq6-orders-module {
   min-width: 3.75rem;
   text-align: center !important;
   vertical-align: middle;
+}
+
+/*
+ * Sticky identity columns: when the pay table scrolls horizontally to reach
+ * the payment fields (Paid on / Amount / Account / Method), the tick box and
+ * employee name stay pinned on the left so each row always shows WHO is
+ * being paid. Column width floor is 3.75rem, so `left` never leaves a gap.
+ */
+[data-hq6="true"] .hq6-payroll-group-pay-table > thead > tr > th.hq6-payroll-pay-select-cell,
+[data-hq6="true"] .hq6-payroll-group-pay-table > tbody > tr > td.hq6-payroll-pay-select-cell {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+}
+
+[data-hq6="true"] .hq6-payroll-group-pay-table > thead > tr > th.hq6-payroll-pay-employee,
+[data-hq6="true"] .hq6-payroll-group-pay-table > tbody > tr > td.hq6-payroll-pay-employee {
+  position: sticky;
+  left: 3.75rem;
+  z-index: 3;
 }
 
 [data-hq6="true"] .hq6-payroll-pay-select-label {

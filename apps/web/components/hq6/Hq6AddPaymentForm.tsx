@@ -36,6 +36,8 @@ export type Hq6AddPaymentFormFieldsProps = {
   note: string;
   onNoteChange: (value: string) => void;
   accountRequired?: boolean;
+  /** Business whose payment accounts to list (all-tenant screens). */
+  tenantId?: string | null;
 };
 
 /** UPOS-style wells + payment row used by Add Payment modals. */
@@ -91,6 +93,7 @@ export function Hq6AddPaymentFormFields({
   note,
   onNoteChange,
   accountRequired = true,
+  tenantId,
 }: Hq6AddPaymentFormFieldsProps) {
   void _accounts;
   return (
@@ -172,6 +175,7 @@ export function Hq6AddPaymentFormFields({
             value={accountId}
             onChange={onAccountChange}
             emptyLabel="Please Select"
+            tenantId={tenantId}
           />
         </div>
       </div>

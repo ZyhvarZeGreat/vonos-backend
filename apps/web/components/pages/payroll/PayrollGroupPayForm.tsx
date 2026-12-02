@@ -11,7 +11,10 @@ export type PayRowForm = {
   paidOn: string;
   accountId: string;
   method: string;
-  /** Tick = include this employee in this payment run (partial pays allowed). */
+  /**
+   * Tick = include this employee in this payment run (partial pays allowed).
+   * Rows start unticked — you only tick the people being paid now.
+   */
   selected: boolean;
   /**
    * Amount to pay this run. Empty = pay the full remaining net pay;
@@ -37,7 +40,7 @@ export function emptyPayRowForm(): PayRowForm {
     paidOn: nowPaidOnLocal(),
     accountId: "",
     method: "",
-    selected: true,
+    selected: false,
     amount: "",
   };
 }
@@ -243,7 +246,7 @@ function PayrollPayEmployeeFields({
 
       <div className="hq6-add-payment-field hq6-payroll-pay-kv-row">
         <label className="hq6-add-payment-label hq6-payroll-pay-kv-label">
-          Payment Account:
+          Payment Account: <span className="req">*</span>
         </label>
         <div className="input-group hq6-add-payment-input-group hq6-payroll-pay-kv-control">
           <span className="input-group-addon" aria-hidden>
@@ -316,7 +319,7 @@ export function PayrollGroupPayForm({
                 <span>Pay</span>
               </label>
             </th>
-            <th>Employee</th>
+            <th className="hq6-payroll-pay-employee">Employee</th>
             <th>Gross Amount</th>
             <th>Bank Details</th>
             <th>Add payment</th>

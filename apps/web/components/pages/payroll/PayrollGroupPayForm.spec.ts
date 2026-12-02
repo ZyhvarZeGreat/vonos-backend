@@ -23,7 +23,9 @@ function payrollRow(overrides: Partial<Payroll> & { id: string }): Payroll {
 }
 
 function formWith(patch: Partial<PayRowForm>): PayRowForm {
-  return { ...emptyPayRowForm(), ...patch };
+  // Rows start unticked in the UI; these tests model ticked rows unless a
+  // case explicitly passes `selected: false`.
+  return { ...emptyPayRowForm(), selected: true, ...patch };
 }
 
 const rows = [payrollRow({ id: "p1" }), payrollRow({ id: "p2" })];
@@ -39,8 +41,9 @@ function forms(
 }
 
 describe("payroll group partial payment", () => {
-  it("defaults every unpaid row to selected", () => {
-    expect(selectedPayRows(rows, {})).toHaveLength(2);
+  it("defaults every pay row to unticked so only chosen rows are paid", () => {
+    expect(emptyPayRowForm().selected).toBe(false);
+    expect(selectedPayRows(rows, {})).toHaveLength(0);
   });
 
   it("is not ready while a selected row is missing account/method", () => {
