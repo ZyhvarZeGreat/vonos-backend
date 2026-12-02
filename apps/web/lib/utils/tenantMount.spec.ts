@@ -67,4 +67,44 @@ describe("parseTenantPath with operations mount", () => {
   },
     15_000,
   );
+
+  it("shifts the tenant segment for any registry code after /operations", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "");
+    const { parseTenantPath } = await import("./tenantRoutes");
+    expect(parseTenantPath("/operations/VA")).toEqual({
+      tenantCode: "VA",
+      section: "overview",
+      recordId: null,
+    });
+    expect(parseTenantPath("/operations/VA/overview")).toEqual({
+      tenantCode: "VA",
+      section: "overview",
+      recordId: null,
+    });
+    expect(parseTenantPath("/operations/VW/inventory/item1")).toEqual({
+      tenantCode: "VW",
+      section: "inventory",
+      recordId: "item1",
+    });
+    expect(parseTenantPath("/operations/VISP/finance")).toEqual({
+      tenantCode: "VISP",
+      section: "finance",
+      recordId: null,
+    });
+  }, 15_000);
+
+  it("does not shift unknown segments after /operations", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "");
+    const { parseTenantPath } = await import("./tenantRoutes");
+    expect(parseTenantPath("/operations/BOGUS")).toEqual({
+      tenantCode: "operations",
+      section: "BOGUS",
+      recordId: null,
+    });
+    expect(parseTenantPath("/operations")).toEqual({
+      tenantCode: "operations",
+      section: "overview",
+      recordId: null,
+    });
+  }, 15_000);
 });

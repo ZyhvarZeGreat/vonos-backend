@@ -2,10 +2,7 @@ import { getTenantConfigByCode, allNavRoutesForConfig } from "@/lib/registries/t
 import { isEntityPageSlug } from "@/lib/registries/entityPages";
 import type { TenantCode } from "@/lib/registries/tenants";
 import { isTenantCode } from "@/lib/registries/tenants";
-import {
-  OPERATIONS_MOUNTED_TENANTS,
-  tenantPath,
-} from "@/lib/utils/tenantMount";
+import { tenantPath } from "@/lib/utils/tenantMount";
 
 export {
   OPERATIONS_MOUNTED_TENANTS,
@@ -20,7 +17,7 @@ export interface ParsedTenantPath {
   recordId: string | null;
 }
 
-/** Parse /{tenant}/… or /operations/{VS|VKW}/… into tenant, section, and optional record id. */
+/** Parse /{tenant}/… or /operations/{CODE}/… into tenant, section, and optional record id. */
 export function parseTenantPath(pathname: string): ParsedTenantPath {
   const parts = pathname.split("/").filter(Boolean);
 
@@ -36,12 +33,11 @@ export function parseTenantPath(pathname: string): ParsedTenantPath {
     };
   }
 
+  // Any registry code after /operations/ is the tenant segment (the ops tree
+  // serves every TENANT_REGISTRY entity); otherwise "operations" itself is
+  // treated as the tenant and the code never shifts.
   let offset = 0;
-  if (
-    parts[0] === "operations" &&
-    parts[1] &&
-    OPERATIONS_MOUNTED_TENANTS.has(parts[1])
-  ) {
+  if (parts[0] === "operations" && parts[1] && isTenantCode(parts[1])) {
     offset = 1;
   }
 

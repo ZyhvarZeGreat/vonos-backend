@@ -111,22 +111,15 @@ const nextConfig: NextConfig = {
         // ~zero edge cost after first hit). Replaces the former middleware.ts
         // so the site runs with zero Edge middleware invocations.
         // tenantMount.ts generates correct URLs, so these only serve stale
-        // bookmarks.
+        // bookmarks. One dynamic rule covers every TENANT_REGISTRY code.
         {
-          source: "/operations/operations/VC/:path*",
-          destination: "/operations/VC/:path*",
+          source: "/operations/operations/:code/:path*",
+          destination: "/operations/:code/:path*",
           permanent: true,
         },
-        {
-          source: "/operations/operations/VS/:path*",
-          destination: "/operations/VS/:path*",
-          permanent: true,
-        },
-        {
-          source: "/operations/operations/VKW/:path*",
-          destination: "/operations/VKW/:path*",
-          permanent: true,
-        },
+        // Bare /operations/{VC|VS|VKW} → overview. The ops tree's root page
+        // handles every code; these only skip a round trip for the generated
+        // mounts (permanent: false — the route is content, not legacy).
         {
           source: "/operations/VC",
           destination: "/operations/VC/overview",
