@@ -702,9 +702,9 @@ export class JobsService {
     void invalidateTenantDashboardCache(this.cache, tenantId);
     const job = this.serializeJob(row);
     const shouldNotify =
-      (statusChanged || Boolean(noteTrim)) && body.notifyWhatsApp !== false;
+      statusChanged && body.notifyWhatsApp !== false;
     const whatsappNotify = shouldNotify
-      ? await this.notifyJobStatusWhatsApp(id, nextStatus, noteTrim || null)
+      ? await this.notifyJobStatusWhatsApp(id, nextStatus)
       : undefined;
     return whatsappNotify ? { ...job, whatsappNotify } : job;
   }
@@ -734,7 +734,6 @@ export class JobsService {
   async notifyJobStatusWhatsApp(
     jobId: string,
     statusLabel: string,
-    note?: string | null,
   ): Promise<WhatsAppSendResult> {
     const tenantId = this.tenantDb.requireTenantId();
     const job = await this.tenantDb.db.job.findFirst({
@@ -780,7 +779,6 @@ export class JobsService {
       statusLabel,
       trackUrl,
       shopName: job.tenant?.name,
-      note: note?.trim() || undefined,
     });
     return this.whatsapp.notifyCustomer({
       phone,
@@ -907,23 +905,7 @@ export class JobsService {
       summary: `Updated QC checklist for ${existing.reference}`,
     });
 
-    // Notify the customer when QC notes change (new/updated note), but not on
-    // every checklist toggle (qcNotes unchanged).
-    const qcNotesChanged =
-      body.qcNotes !== undefined &&
-      (body.qcNotes ?? '') !== (existing.qcNotes ?? '') &&
-      Boolean(body.qcNotes?.trim());
-    if (qcNotesChanged) {
-      const auto =
-        process.env.WHATSAPP_AUTO_NOTIFY?.trim().toLowerCase() !== 'false';
-      if (auto) {
-        void this.notifyJobStatusWhatsApp(
-          id,
-          existing.status,
-          body.qcNotes,
-        ).catch(() => undefined);
-      }
-    }
+    // QC notes are internal: editing them never messages the customer.
 
     return this.getById(id);
   }

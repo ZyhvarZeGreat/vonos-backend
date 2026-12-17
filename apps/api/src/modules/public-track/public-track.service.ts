@@ -386,7 +386,8 @@ export class PublicTrackService {
     const stages = getApplicableStages(job.hasQuote);
     const currentIndex = stages.indexOf(stage);
     const enteredAt = new Map<JobStage, Date>();
-    const noteByStage = new Map<JobStage, string>();
+    // Staff status notes and QC notes are internal. The public page uses the
+    // log only for stage timestamps and never shows the note text.
     const updates: PublicTrackUpdate[] = [];
     let running: JobStage | null = null;
     for (const entry of parseStageLog(job.statusHistory)) {
@@ -394,16 +395,6 @@ export class PublicTrackService {
       const entryStage = entry.stage ?? running;
       if (entryStage && !enteredAt.has(entryStage)) {
         enteredAt.set(entryStage, entry.at);
-      }
-      if (entryStage && entry.note) noteByStage.set(entryStage, entry.note);
-      if (entry.note) {
-        updates.push({
-          timestamp: formatTrackDate(entry.at),
-          statusLabel: entryStage
-            ? (STAGE_LABELS[entryStage] ?? entryStage)
-            : 'Update',
-          note: entry.note,
-        });
       }
     }
 
@@ -432,7 +423,7 @@ export class PublicTrackService {
             : STAGE_DETAILS[s],
         status,
         timestamp,
-        note: noteByStage.get(s) ?? null,
+        note: null,
       };
     });
 

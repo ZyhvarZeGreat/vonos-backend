@@ -2120,12 +2120,12 @@ export class SalesService {
     void invalidateTenantDashboardCache(this.cache, tenantId);
 
     const detail = this.toSaleDetail(row);
-    const noteTrim = body.notes?.trim() ?? '';
+    // Only a stage change messages the customer. Staff notes are internal,
+    // so a note-only save never sends anything.
     const statusChanged = previousStatus !== applied.status;
-    const shouldNotify =
-      (statusChanged || Boolean(noteTrim)) && body.notifyWhatsApp !== false;
+    const shouldNotify = statusChanged && body.notifyWhatsApp !== false;
     const whatsappNotify = shouldNotify
-      ? await this.notifySaleWorkshopWhatsApp(id, applied.status, noteTrim || null)
+      ? await this.notifySaleWorkshopWhatsApp(id, applied.status)
       : undefined;
     return whatsappNotify ? { ...detail, whatsappNotify } : detail;
   }
@@ -2134,7 +2134,6 @@ export class SalesService {
   async notifySaleWorkshopWhatsApp(
     saleId: string,
     statusLabel?: string,
-    note?: string | null,
   ): Promise<WhatsAppSendResult> {
     const tenantId = this.tenantDb.requireTenantId();
     const sale = await this.tenantDb.db.sale.findFirst({
@@ -2185,7 +2184,6 @@ export class SalesService {
       statusLabel: stage,
       trackUrl,
       shopName: sale.tenant?.name,
-      note: note?.trim() || undefined,
     });
     return this.whatsapp.notifyCustomer({
       phone,

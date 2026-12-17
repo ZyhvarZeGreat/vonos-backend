@@ -171,7 +171,7 @@ export function withSaleInvoiceNoteFields(
 }
 
 const STRUCTURED_SELL_NOTE_LINE =
-  /^(Sales person|Service staff|Mileage|Plate number|Car model & year|Vehicle time in|Vehicle release|Customer location|Pay term|Invoice scheme|Shipping details|Delivered to|Delivery person|Shipping charges|Additional expense|Redeemed points):/i;
+  /^(Sales person|Service staff|Mileage|Plate number|Car model & year|Vehicle time in|Vehicle release|Customer location|Pay term|Invoice scheme|Shipping details|Delivered to|Delivery person|Shipping charges|Additional expense|Redeemed points|Job status|Job status log):/i;
 
 /** ISO / datetime-local tokens that leak into sell-note display. */
 const NOTE_TIMESTAMP_RE =

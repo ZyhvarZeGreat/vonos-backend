@@ -90,4 +90,22 @@ export function applySaleJobStatusNotes(args: {
   };
 }
 
+/**
+ * Drop the workshop stage and the staff status-note log from Sale.notes.
+ * Use on anything a customer can see (receipts, invoices, public links).
+ */
+export function stripInternalSaleNoteLines(
+  notes: string | null | undefined,
+): string | null {
+  if (!notes?.trim()) return null;
+  const internal = new RegExp(
+    `^(${escapeRegExp(JOB_STATUS_KEY)}|${escapeRegExp(JOB_STATUS_LOG_KEY)}):`,
+    'i',
+  );
+  const kept = notes
+    .split('\n')
+    .filter((line) => line.trim() && !internal.test(line.trim()));
+  return kept.length > 0 ? kept.join('\n') : null;
+}
+
 export { JOB_STATUS_KEY, JOB_STATUS_LOG_KEY };

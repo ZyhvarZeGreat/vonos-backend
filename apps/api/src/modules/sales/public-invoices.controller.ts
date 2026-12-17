@@ -2,6 +2,7 @@ import { Controller, Get, NotFoundException, Param } from '@nestjs/common';
 import type { BusinessLocation } from '@vonos/types';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { decodePublicInvoiceToken } from '../../common/utils/publicInvoiceToken';
+import { stripInternalSaleNoteLines } from '../../common/utils/saleJobStatusNotes';
 import {
   mapSaleStatusToUi,
   toIso,
@@ -180,7 +181,7 @@ export class PublicInvoicesController {
           ? toNumber(sale.discountAmount)
           : null,
         taxAmount: sale.taxAmount ? toNumber(sale.taxAmount) : null,
-        notes: sale.notes,
+        notes: stripInternalSaleNoteLines(sale.notes),
         totalPaid,
         createdAt: toIso(sale.createdAt),
         updatedAt: toIso(sale.updatedAt),
